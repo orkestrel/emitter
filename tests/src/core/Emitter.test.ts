@@ -16,7 +16,7 @@ type TestEventMap = {
 }
 
 describe('Emitter', () => {
-	it('on/emit — a listener receives the exact typed args', () => {
+	it('delivers exact typed arguments to a registered listener', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const tick = createRecorder<readonly [number]>()
 		emitter.on('tick', tick.handler)
@@ -26,7 +26,7 @@ describe('Emitter', () => {
 		expect(tick.calls).toEqual([[7]])
 	})
 
-	it('on/emit — multiple listeners fire in registration order', () => {
+	it('fires multiple listeners in registration order', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const order: string[] = []
 		emitter.on('signal', () => order.push('first'))
@@ -38,7 +38,7 @@ describe('Emitter', () => {
 		expect(order).toEqual(['first', 'second', 'third'])
 	})
 
-	it('emit — passes every labeled tuple element to the listener', () => {
+	it('passes every labeled tuple element to the listener', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const named = createRecorder<readonly [string, number]>()
 		emitter.on('named', named.handler)
@@ -48,7 +48,7 @@ describe('Emitter', () => {
 		expect(named.calls).toEqual([['Ada', 36]])
 	})
 
-	it('once — fires exactly once, then auto-removes', () => {
+	it('fires a once listener once and then removes it', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const tick = createRecorder<readonly [number]>()
 		emitter.once('tick', tick.handler)
@@ -61,7 +61,7 @@ describe('Emitter', () => {
 		expect(emitter.count('tick')).toBe(0)
 	})
 
-	it('off — removes a specific handler so later emits skip it', () => {
+	it('removes a specific listener with off so later emits skip it', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const kept = createRecorder<readonly [number]>()
 		const removed = createRecorder<readonly [number]>()
@@ -75,7 +75,7 @@ describe('Emitter', () => {
 		expect(removed.count).toBe(0)
 	})
 
-	it('off — by the original handler also removes a once wrapper', () => {
+	it('removes a pending once wrapper when off receives the original handler', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const tick = createRecorder<readonly [number]>()
 		emitter.once('tick', tick.handler)
@@ -87,7 +87,7 @@ describe('Emitter', () => {
 		expect(emitter.count('tick')).toBe(0)
 	})
 
-	it('count — totals across events, and reports one event', () => {
+	it('reports listener counts per event and across all events', () => {
 		const emitter = new Emitter<TestEventMap>()
 		emitter.on('tick', () => {})
 		emitter.on('tick', () => {})
@@ -98,7 +98,7 @@ describe('Emitter', () => {
 		expect(emitter.count()).toBe(3)
 	})
 
-	it('clear — drops one event, leaving the others', () => {
+	it('drops one event on clear while leaving other events intact', () => {
 		const emitter = new Emitter<TestEventMap>()
 		emitter.on('tick', () => {})
 		emitter.on('signal', () => {})
@@ -110,7 +110,7 @@ describe('Emitter', () => {
 		expect(emitter.count()).toBe(1)
 	})
 
-	it('clear — with no event drops every listener', () => {
+	it('drops every listener on clear without destroying the emitter', () => {
 		const emitter = new Emitter<TestEventMap>()
 		emitter.on('tick', () => {})
 		emitter.on('signal', () => {})
@@ -121,7 +121,7 @@ describe('Emitter', () => {
 		expect(emitter.destroyed).toBe(false)
 	})
 
-	it('destroy — clears listeners, flips destroyed, and makes on/emit no-ops', () => {
+	it('clears listeners, sets destroyed, and ignores later on and emit calls', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const tick = createRecorder<readonly [number]>()
 		emitter.on('tick', tick.handler)
@@ -137,7 +137,7 @@ describe('Emitter', () => {
 		expect(emitter.count()).toBe(0)
 	})
 
-	it('destroy — is idempotent', () => {
+	it('remains destroyed and empty when destroy runs repeatedly', () => {
 		const emitter = new Emitter<TestEventMap>()
 		emitter.destroy()
 		emitter.destroy()
@@ -146,7 +146,7 @@ describe('Emitter', () => {
 		expect(emitter.count()).toBe(0)
 	})
 
-	it('initial on hooks fire on the matching event', () => {
+	it('fires initial on hooks on matching events', () => {
 		const tick = createRecorder<readonly [number]>()
 		const signal = createRecorder<readonly []>()
 		const emitter = new Emitter<TestEventMap>({
@@ -160,7 +160,7 @@ describe('Emitter', () => {
 		expect(signal.count).toBe(1)
 	})
 
-	it('listener isolation — a throwing listener does not stop its siblings; the throw routes to the error handler, not rethrown', () => {
+	it('isolates a throwing listener, runs siblings, and routes the throw to error', () => {
 		const errors = createRecorder<Parameters<EmitterErrorHandler>>()
 		const emitter = new Emitter<TestEventMap>({ error: errors.handler })
 		const before = createRecorder<readonly [number]>()
@@ -179,7 +179,7 @@ describe('Emitter', () => {
 		expect(errors.calls).toEqual([[failure, 'tick']])
 	})
 
-	it('with no error handler, a listener throw is swallowed silently', () => {
+	it('swallows a listener throw silently when no error handler is set', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const after = createRecorder<readonly [number]>()
 		emitter.on('tick', () => {
@@ -211,7 +211,7 @@ describe('Emitter', () => {
 		])
 	})
 
-	it('a throwing error handler is swallowed — no recursion, no escape', () => {
+	it('swallows a throw from the error handler without recursion or escape', () => {
 		const errors = createRecorder<Parameters<EmitterErrorHandler>>()
 		const emitter = new Emitter<TestEventMap>({
 			error: (error, event) => {
@@ -229,7 +229,7 @@ describe('Emitter', () => {
 		expect(errors.calls).toEqual([[failure, 'tick']])
 	})
 
-	it('once — double registration of the same handler fires it exactly twice, then never again', () => {
+	it('fires a doubly registered once handler twice and then removes both', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const tick = createRecorder<readonly [number]>()
 		emitter.once('tick', tick.handler)
@@ -245,7 +245,7 @@ describe('Emitter', () => {
 		expect(emitter.count('tick')).toBe(0)
 	})
 
-	it('once — double registration then off(event, handler) removes both wrappers', () => {
+	it('removes both wrappers of a doubly registered once handler via off', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const tick = createRecorder<readonly [number]>()
 		emitter.once('tick', tick.handler)
@@ -258,7 +258,7 @@ describe('Emitter', () => {
 		expect(emitter.count('tick')).toBe(0)
 	})
 
-	it('off — on + once with the same handler, off(event, handler) removes both registrations', () => {
+	it('removes both on and once registrations of the same handler via off', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const tick = createRecorder<readonly [number]>()
 		emitter.on('tick', tick.handler)
@@ -271,7 +271,7 @@ describe('Emitter', () => {
 		expect(emitter.count('tick')).toBe(0)
 	})
 
-	it('empty-tuple events work as pure signals', () => {
+	it('delivers empty-tuple events as pure signals', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const signal = createRecorder<readonly []>()
 		emitter.on('signal', signal.handler)
@@ -283,7 +283,7 @@ describe('Emitter', () => {
 		expect(signal.calls).toEqual([[], []])
 	})
 
-	it('emit — a listener added during emit does not fire this round, but fires next round', () => {
+	it('defers a listener added during emit until the next round', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const late = createRecorder<readonly [number]>()
 		emitter.on('tick', () => {
@@ -297,7 +297,7 @@ describe('Emitter', () => {
 		expect(late.calls).toEqual([[2]])
 	})
 
-	it('emit — a listener removed by a sibling during emit still fires this round (snapshot), skipped next round', () => {
+	it('fires a snapshotted listener removed mid-emit once before skipping it next round', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const removed = createRecorder<readonly [number]>()
 		emitter.on('tick', () => {
@@ -312,7 +312,7 @@ describe('Emitter', () => {
 		expect(removed.calls).toEqual([[1]])
 	})
 
-	it('emit — destroy called mid-emit still fires already-snapshotted listeners this round, then no-ops after', () => {
+	it('finishes snapshotted listeners when destroyed mid-emit and ignores calls after', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const after = createRecorder<readonly [number]>()
 		emitter.on('tick', () => {
@@ -331,7 +331,7 @@ describe('Emitter', () => {
 		expect(emitter.count()).toBe(0)
 	})
 
-	it('reentrant emit — a listener for one event emits a different event, and the outer emit completes', () => {
+	it('completes an outer emit when a listener emits a different event reentrantly', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const named = createRecorder<readonly [string, number]>()
 		emitter.on('named', named.handler)
@@ -348,7 +348,7 @@ describe('Emitter', () => {
 		expect(named.calls).toEqual([['Ada', 36]])
 	})
 
-	it('reentrant emit — a bounded self-reentrant once listener re-emits its own event and terminates', () => {
+	it('terminates a bounded self-reentrant once listener after one delivery', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const tick = createRecorder<readonly [number]>()
 		emitter.once('tick', (count) => {
@@ -362,7 +362,7 @@ describe('Emitter', () => {
 		expect(emitter.count('tick')).toBe(0)
 	})
 
-	it('hooks — an initial `on` hook fires before a manually-added listener, in registration order', () => {
+	it('fires an initial on hook before manually added listeners in registration order', () => {
 		const order: string[] = []
 		const emitter = new Emitter<TestEventMap>({
 			on: { signal: () => order.push('hook') },
@@ -374,7 +374,7 @@ describe('Emitter', () => {
 		expect(order).toEqual(['hook', 'manual'])
 	})
 
-	it('count — includes pending once-wrappers, and drops once the once fires', () => {
+	it('includes pending once wrappers in count until they fire', () => {
 		const emitter = new Emitter<TestEventMap>()
 		emitter.once('tick', () => {})
 
@@ -385,7 +385,7 @@ describe('Emitter', () => {
 		expect(emitter.count('tick')).toBe(0)
 	})
 
-	it("clear — with an event drops that event's pending once-wrappers so a cleared once never fires", () => {
+	it('drops pending once wrappers for one event on clear', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const tick = createRecorder<readonly [number]>()
 		emitter.once('tick', tick.handler)
@@ -397,7 +397,7 @@ describe('Emitter', () => {
 		expect(emitter.count('tick')).toBe(0)
 	})
 
-	it('clear — with no event drops every pending once-wrapper across every event', () => {
+	it('drops all pending once wrappers across events on clear', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const tick = createRecorder<readonly [number]>()
 		const signal = createRecorder<readonly []>()
@@ -412,7 +412,7 @@ describe('Emitter', () => {
 		expect(signal.count).toBe(0)
 	})
 
-	it('error handler — receives the exact thrown value and the event name', () => {
+	it('passes the exact thrown value and event name to the error handler', () => {
 		const errors = createRecorder<Parameters<EmitterErrorHandler>>()
 		const emitter = new Emitter<TestEventMap>({ error: errors.handler })
 		emitter.on('named', () => {
@@ -427,7 +427,7 @@ describe('Emitter', () => {
 		expect(event).toBe('named')
 	})
 
-	it('error handler — a non-Error thrown value is surfaced verbatim', () => {
+	it('forwards a non-Error thrown value verbatim to the error handler', () => {
 		const errors = createRecorder<Parameters<EmitterErrorHandler>>()
 		const emitter = new Emitter<TestEventMap>({ error: errors.handler })
 		emitter.on('tick', () => {
@@ -439,14 +439,14 @@ describe('Emitter', () => {
 		expect(errors.calls).toEqual([['string boom', 'tick']])
 	})
 
-	it('constructor — an empty `on` hook with an omitted `error` handler registers and invokes nothing', () => {
+	it('registers and invokes nothing for an empty on hook and omitted error handler', () => {
 		const emitter = new Emitter<TestEventMap>({ on: {} })
 
 		expect(() => emitter.emit('tick', 1)).not.toThrow()
 		expect(emitter.count('tick')).toBe(0)
 	})
 
-	it('off during emit — a pending once handler still fires this round (snapshot), never again', () => {
+	it('fires a snapshotted once listener removed mid-emit once and never again', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const tick = createRecorder<readonly [number]>()
 		emitter.on('tick', () => {
@@ -461,7 +461,7 @@ describe('Emitter', () => {
 		expect(tick.calls).toEqual([[1]])
 	})
 
-	it('once registered during emit for the same event does not fire this round, fires once next round, never after', () => {
+	it('defers a once listener registered during emit until the next round', () => {
 		const emitter = new Emitter<TestEventMap>()
 		const g = createRecorder<readonly [number]>()
 		emitter.once('tick', () => {
@@ -478,7 +478,7 @@ describe('Emitter', () => {
 		expect(g.calls).toEqual([[2]])
 	})
 
-	it('error handler doubling as a listener — receives both the listener call and the error call', () => {
+	it('invokes a shared handler as both listener and error handler', () => {
 		const dual = createRecorder()
 		const emitter = new Emitter<TestEventMap>({ error: dual.handler })
 		emitter.on('tick', dual.handler)

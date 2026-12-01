@@ -32,7 +32,7 @@ describe('createEmitter', () => {
 		expect(tick.calls).toEqual([[7]])
 	})
 
-	it('works with no arguments', () => {
+	it('returns an active emitter with no arguments', () => {
 		const emitter = createEmitter<ClockEventMap>()
 		const tick = createRecorder<readonly [number]>()
 		emitter.on('tick', tick.handler)
@@ -43,7 +43,7 @@ describe('createEmitter', () => {
 		expect(emitter.destroyed).toBe(false)
 	})
 
-	it('return type matches EmitterInterface', () => {
+	it('matches EmitterInterface at the type level', () => {
 		expectTypeOf(createEmitter<ClockEventMap>()).toEqualTypeOf<EmitterInterface<ClockEventMap>>()
 	})
 })
