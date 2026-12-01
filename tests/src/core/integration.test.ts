@@ -1,7 +1,12 @@
 import {
+	appendMatrixConflict,
 	collectMatrixOwed,
+	dropMatrixRow,
 	executeScenarios,
 	renderMatrixOwed,
+	replaceMatrixOutcome,
+	replaceMatrixRow,
+	replaceMatrixWhy,
 	scanMatrix,
 	scanMatrixCases,
 	scanMatrixConflicts,
@@ -24,15 +29,7 @@ import {
 	buildEmitterScenarios,
 	collectEmitterCases,
 	createEmitterScenarioContext,
-	dropMatrixRow,
-	plantConflictRow,
-	plantIdleRow,
-	plantOwedRow,
-	plantSilentRow,
-	plantSpokenRow,
-	plantTransitionTarget,
 	readEmitterMatrix,
-	toFlatEmitterSubject,
 } from '../../setupServer.js'
 
 describe('emitter decision and transition matrix', () => {
@@ -98,20 +95,18 @@ describe('emitter decision and transition matrix', () => {
 
 	it('answers every required outcome key for every real subject', () => {
 		const matrix = readEmitterMatrix()
-		const subjects = EMITTER_SUBJECTS.map(toFlatEmitterSubject)
 
-		expect(scanMatrixSilent(matrix, subjects, 'to', 'today')).toEqual([])
-		expect(scanMatrixSilent(matrix, subjects, 'delivery', 'today')).toEqual([])
-		expect(scanMatrixSilent(matrix, subjects, 'registration', 'today')).toEqual([])
-		expect(scanMatrixSilent(matrix, subjects, 'errorRoute', 'today')).toEqual([])
+		expect(scanMatrixSilent(matrix, EMITTER_SUBJECTS, 'to', 'today')).toEqual([])
+		expect(scanMatrixSilent(matrix, EMITTER_SUBJECTS, 'delivery', 'today')).toEqual([])
+		expect(scanMatrixSilent(matrix, EMITTER_SUBJECTS, 'registration', 'today')).toEqual([])
+		expect(scanMatrixSilent(matrix, EMITTER_SUBJECTS, 'errorRoute', 'today')).toEqual([])
 	})
 
 	it('reaches every active matrix row with real subjects', () => {
 		const matrix = readEmitterMatrix()
-		const subjects = EMITTER_SUBJECTS.map(toFlatEmitterSubject)
 
-		expect(scanMatrixIdle(matrix, subjects, 'today')).toEqual([])
-		expect(scanMatrixIdle(matrix, subjects, 'ruled')).toEqual([])
+		expect(scanMatrixIdle(matrix, EMITTER_SUBJECTS, 'today')).toEqual([])
+		expect(scanMatrixIdle(matrix, EMITTER_SUBJECTS, 'ruled')).toEqual([])
 	})
 
 	it('grounds every domain concept in why prose with its condition column', () => {
@@ -130,7 +125,7 @@ describe('emitter decision and transition matrix', () => {
 describe('planted negative controls', () => {
 	it('catches a planted pairwise conflict via scanMatrix and scanMatrixConflicts', () => {
 		const matrix = readEmitterMatrix()
-		const conflicted = plantConflictRow(matrix, 'emitter-1', 'to', 'destroyed')
+		const conflicted = appendMatrixConflict(matrix, 'emitter-1', 'to', 'destroyed')
 
 		expect(scanMatrixConflicts(conflicted.rows, 'ruled').map((finding) => finding.rule)).toContain(
 			'conflict',
@@ -169,7 +164,7 @@ describe('planted negative controls', () => {
 
 	it('catches a planted illegal terminal exit via scanMatrixTransitions', () => {
 		const matrix = readEmitterMatrix()
-		const exiting = plantTransitionTarget(matrix, 'emitter-25', 'active')
+		const exiting = replaceMatrixOutcome(matrix, 'emitter-25', 'to', 'active')
 
 		expect(
 			scanMatrixTransitions(exiting, {
@@ -201,23 +196,32 @@ describe('planted negative controls', () => {
 
 	it('catches an unanswered outcome key via scanMatrixSilent', () => {
 		const matrix = readEmitterMatrix()
-		const silent = plantSilentRow(matrix, 'emitter-9', 'delivery')
-		const subjects = EMITTER_SUBJECTS.map(toFlatEmitterSubject)
+		const silent = replaceMatrixRow(matrix, 'emitter-9', (row) => ({
+			...row,
+			outcomes: row.outcomes.filter((outcome) => outcome.key !== 'delivery'),
+		}))
 
-		expect(scanMatrixSilent(silent, subjects, 'delivery', 'today').length).toBeGreaterThan(0)
+		expect(scanMatrixSilent(silent, EMITTER_SUBJECTS, 'delivery', 'today').length).toBeGreaterThan(
+			0,
+		)
 	})
 
 	it('catches an unreached dead row via scanMatrixIdle', () => {
 		const matrix = readEmitterMatrix()
-		const dead = plantIdleRow(matrix, 'emitter-1', 'listener', 'unreachable')
-		const subjects = EMITTER_SUBJECTS.map(toFlatEmitterSubject)
+		const dead = replaceMatrixRow(matrix, 'emitter-1', (row) => ({
+			...row,
+			checks: [
+				...row.checks.filter((check) => check.field !== 'listener'),
+				{ field: 'listener', comparison: 'equals', value: 'unreachable' },
+			],
+		}))
 
-		expect(scanMatrixIdle(dead, subjects, 'today')).toHaveLength(1)
+		expect(scanMatrixIdle(dead, EMITTER_SUBJECTS, 'today')).toHaveLength(1)
 	})
 
 	it('catches ungrounded prose via scanMatrixSpoken', () => {
 		const matrix = readEmitterMatrix()
-		const ungrounded = plantSpokenRow(
+		const ungrounded = replaceMatrixWhy(
 			matrix,
 			'emitter-1',
 			'Registering outside emit logs no error.',
@@ -228,7 +232,14 @@ describe('planted negative controls', () => {
 
 	it('collects planted owed rows via collectMatrixOwed', () => {
 		const matrix = readEmitterMatrix()
-		const owed = collectMatrixOwed([plantOwedRow(matrix, 'emitter-2', 'next', 'idle')])
+		const owed = collectMatrixOwed([
+			replaceMatrixRow(matrix, 'emitter-2', (row) => ({
+				...row,
+				state: 'owed',
+				unit: 'next',
+				today: 'idle',
+			})),
+		])
 
 		expect(owed).toEqual([{ unit: 'next', ids: ['emitter-2'] }])
 		expect(renderMatrixOwed(owed)).toBe('owed next: 1 rows, emitter-2')

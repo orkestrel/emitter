@@ -13,21 +13,12 @@ import {
 	applyEmitterOperation,
 	assertEmitterState,
 	buildEmitterScenarios,
-	cloneMatrix,
 	collectEmitterCases,
 	createEmitterScenarioContext,
 	createErrorHook,
 	createTargetHandler,
 	driveEmitterCase,
-	dropMatrixRow,
-	mapMatrixRow,
 	observeErrorRoute,
-	plantConflictRow,
-	plantIdleRow,
-	plantOwedRow,
-	plantSilentRow,
-	plantSpokenRow,
-	plantTransitionTarget,
 	readEmitterMatrix,
 	readEmitterState,
 	toFlatEmitterSubject,
@@ -135,34 +126,6 @@ describe('setupServer', () => {
 			errorRoute: 'unused',
 		})
 		expect(cases).toHaveLength(288)
-	})
-
-	it('clones and mutates matrices without altering the source matrix', () => {
-		const matrix = readEmitterMatrix()
-		const cloned = cloneMatrix(matrix, { question: 'Mutated question' })
-		const dropped = dropMatrixRow(matrix, 'emitter-1')
-		const mapped = mapMatrixRow(matrix, 'emitter-1', (row) => ({ ...row, why: 'Updated' }))
-		const conflicted = plantConflictRow(matrix, 'emitter-1', 'to', 'destroyed')
-		const owed = plantOwedRow(matrix, 'emitter-1', 'unit-a', 'deferred')
-		const silent = plantSilentRow(matrix, 'emitter-1', 'delivery')
-		const idle = plantIdleRow(matrix, 'emitter-1', 'listener', 'unreachable')
-		const spoken = plantSpokenRow(matrix, 'emitter-1', 'Speaks of error without checking it.')
-		const exited = plantTransitionTarget(matrix, 'emitter-25', 'active')
-
-		expect(cloned.question).toBe('Mutated question')
-		expect(dropped.rows).toHaveLength(matrix.rows.length - 1)
-		expect(mapped.rows[0]?.why).toBe('Updated')
-		expect(conflicted.rows).toHaveLength(matrix.rows.length + 1)
-		expect(owed.rows[0]?.state).toBe('owed')
-		expect(owed.rows[0]?.unit).toBe('unit-a')
-		expect(owed.rows[0]?.today).toBe('deferred')
-		expect(silent.rows[0]?.outcomes.some((outcome) => outcome.key === 'delivery')).toBe(false)
-		expect(idle.rows[0]?.checks.some((check) => check.value === 'unreachable')).toBe(true)
-		expect(spoken.rows[0]?.why).toContain('error')
-		expect(exited.rows.find((row) => row.id === 'emitter-25')?.outcomes[0]?.value).toBe('active')
-		expect(() => plantConflictRow(matrix, 'emitter-9999', 'to', 'active')).toThrow(
-			'Missing matrix row: emitter-9999',
-		)
 	})
 
 	it('creates scenario contexts, reads state, asserts state, and builds scenarios', () => {

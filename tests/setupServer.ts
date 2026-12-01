@@ -2,14 +2,17 @@ import type { EmitterErrorHandler, EmitterHandler, EmitterInterface } from '@src
 import type {
 	Matrix,
 	MatrixCase,
-	MatrixRow,
 	MatrixSubject,
-	MatrixValue,
 	RecorderInterface,
 	StateScenario,
 } from '@orkestrel/test'
 import { Emitter } from '@src/core'
-import { createRecorder, filterMatrixDistinct, resolveRoot } from '@orkestrel/test'
+import {
+	buildMatrixSubjects,
+	createRecorder,
+	filterMatrixDistinct,
+	resolveRoot,
+} from '@orkestrel/test'
 import { readMatrix } from '@orkestrel/test/server'
 
 /** Names the lifecycle states an `Emitter` occupies. */
@@ -88,30 +91,22 @@ export const EMITTER_ERROR_HOOKS: readonly EmitterErrorHookKind[] = Object.freez
 
 /** Lists all guard combinations `(inEmit × listener × errorHook)` passed to `scanMatrixTransitions`. */
 export const EMITTER_GUARDS: readonly MatrixSubject[] = Object.freeze(
-	EMITTER_IN_EMIT.flatMap((inEmit) =>
-		EMITTER_LISTENERS.flatMap((listener) =>
-			EMITTER_ERROR_HOOKS.map((errorHook) => ({ inEmit, listener, errorHook })),
-		),
-	),
+	buildMatrixSubjects({
+		inEmit: EMITTER_IN_EMIT,
+		listener: EMITTER_LISTENERS,
+		errorHook: EMITTER_ERROR_HOOKS,
+	}),
 )
 
 /** Lists all 288 `(from × event × inEmit × listener × errorHook)` subject combinations. */
-export const EMITTER_SUBJECTS: readonly EmitterMatrixSubject[] = Object.freeze(
-	EMITTER_STATES.flatMap((from) =>
-		EMITTER_EVENTS.flatMap((event) =>
-			EMITTER_IN_EMIT.flatMap((inEmit) =>
-				EMITTER_LISTENERS.flatMap((listener) =>
-					EMITTER_ERROR_HOOKS.map((errorHook) => ({
-						from,
-						event,
-						inEmit,
-						listener,
-						errorHook,
-					})),
-				),
-			),
-		),
-	),
+export const EMITTER_SUBJECTS: readonly MatrixSubject[] = Object.freeze(
+	buildMatrixSubjects({
+		from: EMITTER_STATES,
+		event: EMITTER_EVENTS,
+		inEmit: EMITTER_IN_EMIT,
+		listener: EMITTER_LISTENERS,
+		errorHook: EMITTER_ERROR_HOOKS,
+	}),
 )
 
 /** Lists concept words in `why` prose and the condition columns that must ground each concept. */
@@ -414,118 +409,29 @@ export function driveEmitterCase(subject: EmitterMatrixSubject): MatrixCase {
 	}
 }
 
+function toTypedEmitterSubject(subject: MatrixSubject): EmitterMatrixSubject {
+	const from = EMITTER_STATES.find((value) => value === subject.from)
+	const event = EMITTER_EVENTS.find((value) => value === subject.event)
+	const inEmit = typeof subject.inEmit === 'boolean' ? subject.inEmit : undefined
+	const listener = EMITTER_LISTENERS.find((value) => value === subject.listener)
+	const errorHook = EMITTER_ERROR_HOOKS.find((value) => value === subject.errorHook)
+	if (
+		from === undefined ||
+		event === undefined ||
+		inEmit === undefined ||
+		listener === undefined ||
+		errorHook === undefined
+	) {
+		throw new Error(`Invalid emitter matrix subject: ${JSON.stringify(subject)}`)
+	}
+	return { from, event, inEmit, listener, errorHook }
+}
+
 /** Collects deduplicated real-`Emitter` `MatrixCase` observations across all 288 subjects. */
 export function collectEmitterCases(): readonly MatrixCase[] {
-	return filterMatrixDistinct(EMITTER_SUBJECTS.map(driveEmitterCase))
-}
-
-/** Clones a `Matrix` with selected fields replaced for planted negative controls. */
-export function cloneMatrix(
-	matrix: Matrix,
-	overrides?: Partial<Pick<Matrix, 'question' | 'reading' | 'axes' | 'rows' | 'findings'>>,
-): Matrix {
-	return {
-		...matrix,
-		...overrides,
-	}
-}
-
-/** Returns a cloned `Matrix` with the named row removed. */
-export function dropMatrixRow(matrix: Matrix, id: string): Matrix {
-	return cloneMatrix(matrix, {
-		rows: matrix.rows.filter((row) => row.id !== id),
-	})
-}
-
-/** Replaces a specific row in a cloned `Matrix` using a row transform callback. */
-export function mapMatrixRow(
-	matrix: Matrix,
-	id: string,
-	transform: (row: MatrixRow) => MatrixRow,
-): Matrix {
-	return cloneMatrix(matrix, {
-		rows: matrix.rows.map((row) => (row.id === id ? transform(row) : row)),
-	})
-}
-
-/** Appends a conflicting duplicate row for `id` with a changed outcome value. */
-export function plantConflictRow(
-	matrix: Matrix,
-	id: string,
-	outcomeKey: string,
-	value: MatrixValue,
-): Matrix {
-	const base = matrix.rows.find((row) => row.id === id)
-	if (base === undefined) throw new Error(`Missing matrix row: ${id}`)
-	const duplicate: MatrixRow = {
-		...base,
-		id: `${matrix.scope}-999`,
-		outcomes: base.outcomes.map((outcome) =>
-			outcome.key === outcomeKey ? { key: outcome.key, value } : outcome,
-		),
-	}
-	return cloneMatrix(matrix, { rows: [...matrix.rows, duplicate] })
-}
-
-/** Marks an existing row as `owed` under `unit` with an optional `today` value. */
-export function plantOwedRow(
-	matrix: Matrix,
-	id: string,
-	unit: string,
-	today?: MatrixValue,
-): Matrix {
-	return mapMatrixRow(matrix, id, (row) => ({
-		...row,
-		state: 'owed',
-		unit,
-		...(today === undefined ? {} : { today }),
-	}))
-}
-
-/** Removes an outcome key from a row so `scanMatrixSilent` detects the gap. */
-export function plantSilentRow(matrix: Matrix, id: string, outcomeKey: string): Matrix {
-	return mapMatrixRow(matrix, id, (row) => ({
-		...row,
-		outcomes: row.outcomes.filter((outcome) => outcome.key !== outcomeKey),
-	}))
-}
-
-/** Adds an unreached condition check to a row so `scanMatrixIdle` detects the dead row. */
-export function plantIdleRow(
-	matrix: Matrix,
-	id: string,
-	field: string,
-	value: MatrixValue,
-): Matrix {
-	return mapMatrixRow(matrix, id, (row) => ({
-		...row,
-		checks: [
-			...row.checks.filter((check) => check.field !== field),
-			{ field, comparison: 'equals', value },
-		],
-	}))
-}
-
-/** Replaces a row's `why` prose so `scanMatrixSpoken` detects ungrounded concepts. */
-export function plantSpokenRow(matrix: Matrix, id: string, why: string): Matrix {
-	return mapMatrixRow(matrix, id, (row) => ({
-		...row,
-		why,
-	}))
-}
-
-/** Overrides the target `to` state on a row so `scanMatrixTransitions` detects illegal exits. */
-export function plantTransitionTarget(
-	matrix: Matrix,
-	id: string,
-	targetState: MatrixValue,
-): Matrix {
-	return mapMatrixRow(matrix, id, (row) => ({
-		...row,
-		outcomes: row.outcomes.map((outcome) =>
-			outcome.key === 'to' ? { key: 'to', value: targetState } : outcome,
-		),
-	}))
+	return filterMatrixDistinct(
+		EMITTER_SUBJECTS.map((subject) => driveEmitterCase(toTypedEmitterSubject(subject))),
+	)
 }
 
 /** Creates a fresh `EmitterScenarioContext` for sequential `StateScenario` runs. */
